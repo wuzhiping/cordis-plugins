@@ -40,6 +40,16 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload))
 }
 
+/** URL → 主機名（壞掉的網址回空字串，不讓它炸掉整個 dashboard）。 */
+function hostnameOf(url) {
+  if (typeof url !== 'string' || url === '') return ''
+  try {
+    return new URL(url).hostname
+  } catch (_) {
+    return ''
+  }
+}
+
 module.exports = {
   name,
   inject: ['webServer'],
@@ -139,6 +149,13 @@ module.exports = {
           const backend = await collectDashboard(resolved.client, { timeZone: process.env.DSH_KESTRA_TZ || 'Asia/Shanghai' })
           backend.mcp_endpoint = resolved.endpoint
           backend.mcp_tools = resolved.tools.length
+          // 實例名稱 = 設定裡的域名首段（例如 aife-kestra.saas.feg.cn → aife-kestra）。
+          // 面板要顯示的是這個，而不是 edition（OSS/EE 那是版本類型，不是名字）。
+          const host = hostnameOf(resolved.endpoint) || hostnameOf(config.mcpUrl)
+          backend.instance = Object.assign({}, backend.instance, {
+            host: host || null,
+            name: host ? host.split('.')[0] : null,
+          })
           const generatedAt = new Date().toISOString()
           dashboardCache = { backend, generatedAt, expiresAt: Date.now() + DASHBOARD_TTL_MS }
           return { ok: true, cached: false, generated_at: generatedAt, backend }

@@ -411,6 +411,7 @@ async function main() {
       useState(initial) { return [typeof initial === 'function' ? initial() : initial, function () {}] },
       useEffect() {},
       useCallback(fn) { return fn },
+        useRef(initial) { return { current: initial } },
     }
     const plugin2 = loaded.factory(function (name) {
       if (name === 'react') return fakeReact
@@ -573,6 +574,32 @@ async function main() {
       assert.ok(match, '找不到側欄註冊的 order')
       assert.ok(Number(match[1]) > 1000, 'order 要比其他條目（最大 60）大很多，實際：' + match[1])
     })
+    check('指標卡固定一行六個（不是 auto-fit）', () => {
+      const source = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8')
+      assert.match(source, /\.dshk-metrics\s*\{[^}]*grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\)/,
+        '指標卡必須是六欄')
+      // 統計卡的容器要用這個 class，不能自己再寫 gridTemplateColumns
+      assert.match(source, /className: 'dshk-metrics'/, '指標容器要用 dshk-metrics class')
+      assert.equal(source.indexOf('repeat(auto-fit, minmax(176px'), -1, '不該再有 auto-fit 的統計格線')
+    })
+    check('頁首與指標卡固定在頂部（都在捲動區之外）', () => {
+      const source = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8')
+      // 固定區（sticky）必須同時包含 header 與 dshk-metrics
+      const stickyBlock = /const stickyStyle = \{[\s\S]*?\n {10}\}/.exec(source)
+      assert.ok(stickyBlock, '找不到 stickyStyle')
+      assert.match(stickyBlock[0], /position: 'sticky'/)
+      // 指標卡容器必須在**主分支**的捲動區之前（固定在頂部）
+      const mainAt = source.indexOf('固定區：頁首 + 指標卡')
+      assert.ok(mainAt > 0, '找不到主分支的固定區')
+      const scrollAt = source.indexOf("e('div', { style: scrollStyle }", mainAt)
+      const metricsAt = source.indexOf("className: 'dshk-metrics' }, cards.map", mainAt)
+      assert.ok(scrollAt > mainAt && metricsAt > mainAt, '主分支裡找不到捲動區或指標卡容器')
+      assert.ok(metricsAt < scrollAt, '指標卡必須在捲動區之外（固定在頂部）')
+      // 頁首也不能自己帶 position: sticky（由外層固定區統一負責）
+      const headerStyle = /const header = e\(\s*'header',\s*\{[\s\S]*?style: \{([\s\S]*?)\n {14}\}/.exec(source)
+      assert.ok(headerStyle, '找不到 header 的樣式')
+      assert.equal(headerStyle[1].indexOf("position: 'sticky'"), -1, 'header 不該自己 sticky')
+    })
   })
 
   // -------------------------------------------------------------------------
@@ -619,6 +646,13 @@ async function main() {
     })
     check('小時桶標籤', () => {
       assert.equal(kestra.hourBucket('2026-12-04T01:30:00Z', 'UTC'), '04-12 01:00')
+    })
+    check('小時桶要分出日期與小時（X 軸與 tooltip 各取所需）', () => {
+      const parts = kestra.hourBucketParts('2026-12-04T01:30:00Z', 'UTC')
+      assert.equal(parts.label, '04-12 01:00')
+      assert.equal(parts.date, '04-12')
+      assert.equal(parts.hour, '01:00')
+      assert.equal(parts.iso, '2026-12-04T01:30:00Z')
     })
   })
 
@@ -667,6 +701,15 @@ async function main() {
       assert.equal(dashboard.hourly.length, 24)
       const busy = dashboard.hourly.filter((bucket) => bucket.total > 0)
       assert.equal(busy.length, 2)
+    })
+    check('每小時趨勢的每一格都帶 hour/date（前端不必自己切字串）', () => {
+      for (const bucket of dashboard.hourly) {
+        assert.match(bucket.hour, /^\d{2}:\d{2}$/, '缺 hour：' + JSON.stringify(bucket))
+        assert.match(bucket.date, /^\d{2}-\d{2}$/, '缺 date：' + JSON.stringify(bucket))
+      }
+      // X 軸不能 24 格全是同一個標籤（那正是「看不懂」的來源）
+      const hours = new Set(dashboard.hourly.map((bucket) => bucket.hour))
+      assert.equal(hours.size, 24, '每小時的標籤應該都不同，實際只有 ' + hours.size + ' 種')
     })
     check('Top flows 依執行次數排序', () => {
       assert.equal(dashboard.top_flows[0].flow_id, 'a')
@@ -750,6 +793,10 @@ async function main() {
       assert.equal(payload.backend.instance.version, '2.1.0')
       assert.equal(payload.backend.flows.total, 1)
     })
+    check('實例名稱取設定裡的域名首段（kestra.example.cn → kestra）', () => {
+      assert.equal(payload.backend.instance.host, 'kestra.example.cn')
+      assert.equal(payload.backend.instance.name, 'kestra')
+    })
     check('回應裡沒有任何認證值', () => {
       assert.equal(res.body.indexOf('tk'), -1, '回應裡出現了 token')
       assert.equal(res.body.indexOf('Bearer'), -1, '回應裡出現了 Authorization')
@@ -812,6 +859,7 @@ async function main() {
         },
         useEffect() {},
         useCallback(fn) { return fn },
+        useRef(initial) { return { current: initial } },
       }
       const plugin2 = clientModule.factory(function (name) {
         if (name === 'react') return fakeReact
@@ -934,6 +982,7 @@ async function main() {
       useState(initial) { return [typeof initial === 'function' ? initial() : initial, function () {}] },
       useEffect() {},
       useCallback(fn) { return fn },
+        useRef(initial) { return { current: initial } },
     }
     const registrations = []
     const fakeCtx = makeFakeCtx(fakeLocale, false)

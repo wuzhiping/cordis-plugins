@@ -237,20 +237,45 @@ function classifyState(state) {
 
 /** ISO 時間字串 → 小時桶標籤（本地時區）。 */
 function hourBucket(iso, timeZone) {
-  if (typeof iso !== 'string' || iso === '') return ''
+  const parts = hourBucketParts(iso, timeZone)
+  return parts ? parts.label : ''
+}
+
+/**
+ * ISO 時間字串 → 小時桶的各個部分。
+ *
+ * 光給一個 '04-12 08:00' 字串不夠用：X 軸要的是「小時」，跨日時還要單獨標出日期，
+ * tooltip 才要完整標籤。所以後端把三樣都給齊，前端不用再自己切字串
+ * （之前前端切前 5 個字元，結果 24 根柱子的標籤全都變成同一個日期）。
+ *
+ * @param iso - ISO 時間字串。
+ * @param timeZone - IANA 時區。
+ * @returns {{label: string, date: string, hour: string, iso: string}|null}
+ */
+function hourBucketParts(iso, timeZone) {
+  if (typeof iso !== 'string' || iso === '') return null
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
+  if (Number.isNaN(date.getTime())) return null
   try {
     const parts = new Intl.DateTimeFormat('en-GB', {
       timeZone: timeZone || undefined,
-      month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', hour12: false,
     }).formatToParts(date)
     const get = (type) => (parts.find((p) => p.type === type) || {}).value
     const day = get('day') + '-' + get('month')
     const hour = get('hour') === '24' ? '00' : get('hour')
-    return day + ' ' + hour + ':00'
+    return {
+      label: day + ' ' + hour + ':00',
+      date: day,
+      hour: hour + ':00',
+      iso: iso,
+    }
   } catch (_) {
-    return date.toISOString().slice(5, 13) + ':00'
+    const fallback = date.toISOString()
+    const day = fallback.slice(8, 10) + '-' + fallback.slice(5, 7)
+    const hour = fallback.slice(11, 13)
+    return { label: day + ' ' + hour + ':00', date: day, hour: hour + ':00', iso: iso }
   }
 }
 
@@ -439,17 +464,27 @@ async function collectDashboard(client, options) {
   // 每小時趨勢：補滿視窗內的每一小時（沒有資料的就是 0）。
   const hourly = []
   const labels = []
+  const bucketParts = []
   for (let offset = hours - 1; offset >= 0; offset -= 1) {
-    labels.push(hourBucket(new Date(now.getTime() - offset * 3600 * 1000).toISOString(), timeZone))
+    const iso = new Date(now.getTime() - offset * 3600 * 1000).toISOString()
+    const parts = hourBucketParts(iso, timeZone)
+    labels.push(parts ? parts.label : '')
+    bucketParts.push(parts)
   }
   const seenLabels = new Set()
-  for (const label of labels) {
+  for (let index = 0; index < labels.length; index += 1) {
+    const label = labels[index]
     if (seenLabels.has(label)) continue
     seenLabels.add(label)
     const cell = hourlyMap.get(label)
     if (cell) finishCounters(cell)
+    const parts = bucketParts[index]
     hourly.push({
       bucket: label,
+      // X 軸用「小時」，跨日時另外標日期；tooltip 用完整標籤。
+      date: parts ? parts.date : null,
+      hour: parts ? parts.hour : null,
+      iso: parts ? parts.iso : null,
       total: cell ? cell.total : 0,
       success: cell ? cell.success : 0,
       failed: cell ? cell.failed : 0,
@@ -597,6 +632,7 @@ module.exports = {
   fetchExecutions,
   finishCounters,
   hourBucket,
+  hourBucketParts,
   parseRpcBody,
   percentile,
   resolveStatsClient,
