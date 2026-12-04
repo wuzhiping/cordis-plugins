@@ -1,0 +1,15 @@
+# dsh-kestra — Kestra 運維面板
+#
+# 單一 host plugin row：`name` 是套件名，loader 從 profile 的 node_modules 解析它
+# 並掛載 lib/index.js。client 半由同一個套件的 lib/client.js 提供（package.json
+# 的 dsh.client 宣告）。
+#
+# 憑證不進這個檔案：Kestra 的連線設定由宿主在執行期用本機遮蔽金鑰去
+# `abc.feg.com.tw/BDD/API/AI/dsh/storage/kestra` 換取（見 lib/storage.js），
+# 這裡只引用設定，不含任何秘密。
+#
+# Model-facing tool names: mcp__<server>__<tool>（Kestra 自己的 MCP 工具由
+# profile 的 mcp-manager 掛載，與這個 bundle 無關）。
+- insert:
+    - id: dsh-kestra
+      name: dsh-kestra

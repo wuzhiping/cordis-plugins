@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="智動編排">
+  <rect x="6" y="10" width="52" height="44" rx="10" fill="#0f172a"/>
+  <rect x="6.75" y="10.75" width="50.5" height="42.5" rx="9.25" fill="none" stroke="#12b3a3" stroke-width="1.5"/>
+  <path d="M6 24h52" stroke="#12b3a3" stroke-width="2"/>
+  <circle cx="14" cy="17.5" r="1.8" fill="#12b3a3"/>
+  <circle cx="20" cy="17.5" r="1.8" fill="#12b3a3" opacity=".6"/>
+  <!-- 節點（编排的节点）-->
+  <circle cx="18" cy="36" r="4.2" fill="#12b3a3"/>
+  <circle cx="32" cy="30" r="3.2" fill="#e2e8f0" opacity=".85"/>
+  <circle cx="32" cy="45" r="3.2" fill="#e2e8f0" opacity=".55"/>
+  <circle cx="46" cy="36" r="4.2" fill="#12b3a3"/>
+  <path d="M18 36h-0.1M21.8 34.6l7.4-3.4M21.8 37.5l7.4 3.1M35.2 31.4l8 3.4M35.2 43.6l8-3.6" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round" opacity=".75"/>
+</svg>

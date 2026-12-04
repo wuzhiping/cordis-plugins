@@ -1,0 +1,49 @@
+{
+  "name": "dsh-kestra",
+  "version": "0.1.0",
+  "description": "dsh 插件 · Kestra 運維面板：左欄加「Kestra」面板，顯示 Kestra 實例狀態與執行統計。連線設定由 BDD storage 記錄 /BDD/API/AI/dsh/storage/kestra 以本機遮蔽金鑰換取，憑證只留在宿主。",
+  "private": true,
+  "type": "commonjs",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "test",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "icon": "./icon.svg",
+  "meta": {
+    "title": "智動編排",
+    "description": "Kestra 運維面板：左欄「智動編排」面板顯示實例狀態與執行統計（24 小時視窗、成功率、耗時分位、每小時趨勢、按命名空間、Top Flows）。連線設定由 BDD storage 記錄 /BDD/API/AI/dsh/storage/kestra 以本機遮蔽金鑰換取，憑證只留在宿主。"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "check": "node --check lib/storage.js && node --check lib/index.js && node --check lib/client.js",
+    "test": "node test/run-all.js"
+  },
+  "keywords": [
+    "dsh",
+    "kestra",
+    "workflow",
+    "orchestration",
+    "dashboard"
+  ],
+  "license": "MIT"
+}
