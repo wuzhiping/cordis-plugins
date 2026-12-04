@@ -377,6 +377,8 @@ window.__ModuleLoader__.load({
       else display = num(animated)
       // 有狀態的卡片底色帶一點色調（失敗最明顯：淡紅底 + 紅框）。
       const tinted = kind === 'err' || kind === 'warn'
+      // 中性的卡（idle）不畫左邊那條色帶 —— 灰色的直條看起來像多出來的邊框／陰影。
+      const showAccent = kind !== 'idle'
       return e(
         'div',
         {
@@ -387,29 +389,28 @@ window.__ModuleLoader__.load({
             background: tinted
               ? 'linear-gradient(180deg, ' + tint(accent, 11) + ' 0%, ' + COLOR.surface + ' 78%)'
               : 'linear-gradient(180deg, ' + tint(accent, 5) + ' 0%, ' + COLOR.surface + ' 62%)',
-            padding: '14px 16px 12px 19px',
-            boxShadow: '0 1px 2px ' + tint(COLOR.brand, 6),
-            transition: 'transform .18s ease, box-shadow .18s ease, border-color .18s ease',
+            padding: '14px 16px 12px ' + (showAccent ? '19px' : '16px'),
+            transition: 'transform .18s ease, border-color .18s ease',
             animationDelay: (delay || 0) + 'ms',
             animationFillMode: 'both',
           },
           onMouseEnter: function (event) {
             event.currentTarget.style.transform = 'translateY(-2px)'
-            event.currentTarget.style.boxShadow = '0 8px 22px ' + tint(accent, 16)
             event.currentTarget.style.borderColor = tint(accent, 55)
           },
           onMouseLeave: function (event) {
             event.currentTarget.style.transform = 'none'
-            event.currentTarget.style.boxShadow = '0 1px 2px ' + tint(COLOR.brand, 6)
             event.currentTarget.style.borderColor = tinted ? tint(accent, 42) : COLOR.line
           },
         },
-        e('span', {
-          style: {
-            position: 'absolute', inset: '0 auto 0 0', width: '4px',
-            background: accentGradient(accent),
-          },
-        }),
+        showAccent
+          ? e('span', {
+            style: {
+              position: 'absolute', inset: '0 auto 0 0', width: '4px',
+              background: accentGradient(accent),
+            },
+          })
+          : null,
         e('span', {
           style: {
             display: 'block', fontSize: '11.5px', color: COLOR.text2, letterSpacing: '.01em',
@@ -677,7 +678,7 @@ window.__ModuleLoader__.load({
       const panelStyle = {
         border: '1px solid ' + COLOR.line, borderRadius: '16px',
         background: COLOR.surface, padding: '14px 16px', marginTop: '10px',
-        boxShadow: '0 1px 2px ' + tint(COLOR.brand, 5),
+        // 不給陰影：面板靠 1px 邊框表達層級就夠了，陰影只會在邊緣留下灰影。
       }
       const titleStyle = {
         display: 'flex', alignItems: 'center', gap: '9px',
@@ -810,7 +811,8 @@ window.__ModuleLoader__.load({
           background: COLOR.base,
           paddingBottom: '10px',
           borderBottom: '1px solid ' + COLOR.line,
-          boxShadow: '0 4px 12px ' + tint(COLOR.brand, 5),
+          // 不給陰影：0 4px 12px 的陰影會往左右各溢出 12px，在面板左右邊緣
+          // 形成兩條看得出來的灰帶。
         }
         const scrollStyle = {
           flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overflowX: 'hidden',
@@ -837,7 +839,8 @@ window.__ModuleLoader__.load({
               letterSpacing: '-0.02em', color: COLOR.text,
             },
           }, t('title')),
-          e('p', { style: { margin: '4px 0 0', fontSize: '12.5px', color: COLOR.text2 } },
+          // 副標題整行縮進一點，跟標題做出層級（不再跟標題齊頭並排）。
+          e('p', { style: { margin: '4px 0 0 12px', fontSize: '12.5px', color: COLOR.text2 } },
             t('subtitle'),
             payload && payload.generated_at
               ? e('span', { style: { marginLeft: '10px' } }, t('generated') + ' ' + when(payload.generated_at))

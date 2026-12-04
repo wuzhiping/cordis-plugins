@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="數據資產">
+  <rect x="6" y="10" width="52" height="44" rx="10" fill="#0f172a"/>
+  <rect x="6.75" y="10.75" width="50.5" height="42.5" rx="9.25" fill="none" stroke="#38bdf8" stroke-width="1.5"/>
+  <path d="M6 24h52" stroke="#38bdf8" stroke-width="2"/>
+  <circle cx="14" cy="17.5" r="1.8" fill="#38bdf8"/>
+  <circle cx="20" cy="17.5" r="1.8" fill="#38bdf8" opacity=".6"/>
+  <!-- 資料庫圓柱 -->
+  <ellipse cx="32" cy="33" rx="13" ry="5" fill="none" stroke="#e2e8f0" stroke-width="2.6"/>
+  <path d="M19 33v9c0 2.8 5.8 5 13 5s13-2.2 13-5v-9" fill="none" stroke="#e2e8f0" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M19 38.5c0 2.8 5.8 5 13 5s13-2.2 13-5" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>
+</svg>

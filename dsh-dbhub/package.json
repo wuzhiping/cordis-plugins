@@ -1,0 +1,38 @@
+{
+  "name": "dsh-dbhub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "數據資產面板：左欄一個「數據資產」項目，顯示 MCP 端點與工具清單。連線設定由 BDD storage 記錄 /BDD/API/AI/dsh/storage/dbhub 以本機遮蔽金鑰換取，認證只留在宿主。",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "scripts",
+    "test",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "icon": "./icon.svg",
+  "meta": {
+    "title": "數據資產",
+    "description": "DBHub 面板：顯示 MCP 端點與工具清單。連線設定由 BDD storage 記錄 /BDD/API/AI/dsh/storage/dbhub 以本機遮蔽金鑰換取，認證只留在宿主；資料項目待 MCP 端點確認後再定。"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "check": "node --check lib/index.js && node --check lib/storage.js && node --check lib/mcp.js && node --check lib/client.js",
+    "test": "node test/run-all.js"
+  }
+}
