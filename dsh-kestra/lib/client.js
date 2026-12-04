@@ -11,6 +11,75 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const e = React.createElement
 
+    /** 匯出路徑（唯一會把認證交給瀏覽器的一條，POST + 自訂標頭）。 */
+    var EXPORT_ROUTE = '/plugins/dsh-kestra/export'
+
+    // =====================================================================
+    // 按鈕圖標（按鈕盡量用圖標，文字放 title／aria-label）
+    // =====================================================================
+    function IconRefresh({ spin }) {
+      return e(
+        'svg',
+        {
+          width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none',
+          stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round',
+          'aria-hidden': 'true',
+          style: { animation: spin ? 'dshk-spin .8s linear infinite' : 'none', display: 'block' },
+        },
+        e('path', { d: 'M13.3 8a5.3 5.3 0 1 1-1.55-3.75' }),
+        e('path', { d: 'M13.3 2.6V5.2h-2.6' }),
+      )
+    }
+
+    function IconCopy() {
+      return e(
+        'svg',
+        {
+          width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none',
+          stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+          'aria-hidden': 'true', style: { display: 'block' },
+        },
+        e('rect', { x: 5.6, y: 5.6, width: 7.9, height: 7.9, rx: 1.7 }),
+        e('path', { d: 'M10.4 3.6H4.6a1 1 0 0 0-1 1v5.8' }),
+      )
+    }
+
+    function IconCheck() {
+      return e(
+        'svg',
+        {
+          width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none',
+          stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round',
+          'aria-hidden': 'true', style: { display: 'block' },
+        },
+        e('path', { d: 'M3 8.4 6.3 11.6 13 4.9' }),
+      )
+    }
+
+    function IconClose() {
+      return e(
+        'svg',
+        {
+          width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none',
+          stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round',
+          'aria-hidden': 'true', style: { display: 'block' },
+        },
+        e('path', { d: 'M4 4l8 8M12 4l-8 8' }),
+      )
+    }
+
+    /** 圖標按鈕的外觀（方形、按主題走）。 */
+    function iconButtonStyle(extra) {
+      return Object.assign({
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        width: '28px', height: '28px', padding: 0, flex: 'none',
+        border: '1px solid ' + COLOR.line2, borderRadius: '8px',
+        background: COLOR.surface2, color: COLOR.text,
+        cursor: 'pointer', font: 'inherit',
+        transition: 'background .16s ease, color .16s ease, border-color .16s ease',
+      }, extra || {})
+    }
+
     // =====================================================================
     // 多語系
     // zh-TW 手寫繁體（不用逐字轉換，用詞比較準）；zh 簡體；en 英文；
@@ -32,6 +101,7 @@ window.__ModuleLoader__.load({
         unitHour: 'h', okay: 'Success', bad: 'Failed', run: 'Running', pend: 'Pending', other: 'Other',
         healthy: 'All systems normal', degraded: 'Some executions failed',
         instance: 'Instance', namespaces: 'Namespaces', ofTotal: 'of total',
+        copySettings: 'Copy settings', copied: 'Copied', copyFailed: 'Copy failed',
       },
       zh: {
         title: '智动编排', subtitle: '编排运维',
@@ -48,6 +118,7 @@ window.__ModuleLoader__.load({
         unitHour: '小时', okay: '成功', bad: '失败', run: '进行中', pend: '待处理', other: '其它',
         healthy: '一切正常', degraded: '有执行失败',
         instance: '实例', namespaces: '命名空间', ofTotal: '占总数',
+        copySettings: '复制设置', copied: '已复制', copyFailed: '复制失败',
       },
       'zh-TW': {
         title: '智動編排', subtitle: '編排運維',
@@ -64,6 +135,7 @@ window.__ModuleLoader__.load({
         unitHour: '小時', okay: '成功', bad: '失敗', run: '進行中', pend: '待處理', other: '其它',
         healthy: '一切正常', degraded: '有執行失敗',
         instance: '實例', namespaces: '命名空間', ofTotal: '佔總數',
+        copySettings: '複製設定', copied: '已複製', copyFailed: '複製失敗',
       },
     }
 
@@ -660,6 +732,9 @@ window.__ModuleLoader__.load({
         const tickState = React.useState(0)
         const tick = tickState[0]
         const now = useTicker(1000)
+        const copyState = React.useState('idle')
+        const copyStatus = copyState[0]
+        const setCopyStatus = copyState[1]
 
         React.useEffect(() => {
           const fn = () => tickState[1]((value) => value + 1)
@@ -692,14 +767,41 @@ window.__ModuleLoader__.load({
           load().then((next) => { setPayload(next); setBusy(false); refreshedAt.current = Date.now() })
         }
 
+        /**
+         * 把 Kestra 的連線設定複製到剪貼板。
+         *
+         * 這是唯一會把認證交給瀏覽器的動作：使用者按下按鈕 → 宿主才回設定
+         * （POST + 自訂標頭，見 lib/index.js 的 handleExport）→ 寫進剪貼板。
+         */
+        function onCopySettings() {
+          fetch(EXPORT_ROUTE, {
+            method: 'POST',
+            headers: { 'X-DSH-Kestra': 'export', 'content-type': 'application/json' },
+            body: '{}',
+          })
+            .then((res) => res.json())
+            .then((payload) => {
+              if (!payload || payload.ok !== true) throw new Error((payload && payload.error) || 'export failed')
+              return navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
+            })
+            .then(() => {
+              setCopyStatus('copied')
+              setTimeout(() => setCopyStatus('idle'), 1600)
+            })
+            .catch(() => {
+              setCopyStatus('failed')
+              setTimeout(() => setCopyStatus('idle'), 2200)
+            })
+        }
+
         // 版面：頁首 + 指標卡固定在頂部，下面獨立捲動。
         // 寬度撐滿（不設 maxWidth，避免右側留一大塊空白）；高度用 maxHeight 而非
         // height —— 內容短時面板跟著收縮（底部不留空），內容長時才捲動。
-        // 左右留白 32px、底部留白 32px（捲動區的 paddingBottom）。
+        // 左右留白 32px（左）／47px（右），上 25px，下 32px（捲動區的 paddingBottom）。
         const wrapper = {
           display: 'flex', flexDirection: 'column',
           maxHeight: 'calc(100vh - 72px)', minHeight: 0,
-          padding: '10px 32px 0', fontFamily: 'inherit', fontSize: '14px', lineHeight: '20px',
+          padding: '25px 47px 0', fontFamily: 'inherit', fontSize: '14px', lineHeight: '20px',
           color: COLOR.text, width: '100%', boxSizing: 'border-box',
         }
         // 固定區：頁首 + 兩行指標卡。捲動時它們不動，下面的內容在它們底下捲。
@@ -724,6 +826,93 @@ window.__ModuleLoader__.load({
             : 0)
           : 0
         const statusColor = failed > 0 ? COLOR.warn : COLOR.ok
+        const statusText = failed > 0 ? t('degraded') : t('healthy')
+
+        const titleBlock = e(
+          'div',
+          null,
+          e('h2', {
+            style: {
+              margin: 0, fontSize: '22px', lineHeight: '28px', fontWeight: 700,
+              letterSpacing: '-0.02em', color: COLOR.text,
+            },
+          }, t('title')),
+          e('p', { style: { margin: '4px 0 0', fontSize: '12.5px', color: COLOR.text2 } },
+            t('subtitle'),
+            payload && payload.generated_at
+              ? e('span', { style: { marginLeft: '10px' } }, t('generated') + ' ' + when(payload.generated_at))
+              : null,
+            payload && payload.backend && payload.backend.instance
+              ? e('span', { style: { marginLeft: '10px' } },
+                [payload.backend.instance.version, payload.backend.instance.edition].filter(Boolean).join(' · '))
+              : null),
+        )
+
+        const statusPill = e(
+          'span',
+          {
+            title: statusText,
+            style: {
+              display: 'inline-flex', alignItems: 'center', gap: '7px',
+              padding: '5px 11px', borderRadius: '999px',
+              border: '1px solid ' + tint(statusColor, 40),
+              background: tint(statusColor, 10),
+              color: statusColor, fontSize: '11.5px', fontWeight: 600,
+              maxWidth: '190px', minWidth: 0,
+            },
+          },
+          e('span', {
+            className: 'dshk-pulse-dot',
+            style: {
+              width: '7px', height: '7px', borderRadius: '50%', background: statusColor,
+              animation: 'dshk-pulse 1.9s ease-in-out infinite', flex: 'none',
+            },
+          }),
+          e('span', { style: ELLIPSIS }, statusText),
+        )
+
+        const countdownText = t('nextRefresh') + ' ' + countdown((5 * 60 * 1000 - (now - refreshedAt.current)) / 1000)
+        const countdownSpan = e(
+          'span',
+          { style: { fontSize: '11.5px', color: COLOR.text2, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } },
+          countdownText,
+        )
+
+        const copyButton = e(
+          'button',
+          {
+            type: 'button',
+            onClick: onCopySettings,
+            title: copyStatus === 'copied' ? t('copied') : copyStatus === 'failed' ? t('copyFailed') : t('copySettings'),
+            'aria-label': t('copySettings'),
+            style: iconButtonStyle({
+              color: copyStatus === 'copied' ? COLOR.ok : copyStatus === 'failed' ? COLOR.err : COLOR.text,
+              borderColor: copyStatus === 'copied' ? tint(COLOR.ok, 45)
+                : copyStatus === 'failed' ? tint(COLOR.err, 45) : COLOR.line2,
+              background: copyStatus === 'copied' ? tint(COLOR.ok, 12)
+                : copyStatus === 'failed' ? tint(COLOR.err, 12) : COLOR.surface2,
+            }),
+          },
+          copyStatus === 'copied' ? e(IconCheck) : copyStatus === 'failed' ? e(IconClose) : e(IconCopy),
+        )
+
+        const refreshButton = e(
+          'button',
+          {
+            type: 'button',
+            disabled: busy,
+            onClick: onRefresh,
+            title: busy ? t('refreshing') : t('refresh'),
+            'aria-label': t('refresh'),
+            style: iconButtonStyle({
+              cursor: busy ? 'not-allowed' : 'pointer',
+              opacity: busy ? 0.6 : 1,
+            }),
+            onMouseEnter: function (event) { if (!busy) event.currentTarget.style.background = tint(COLOR.brand, 8) },
+            onMouseLeave: function (event) { event.currentTarget.style.background = COLOR.surface2 },
+          },
+          e(IconRefresh, { spin: busy }),
+        )
 
         const header = e(
           'header',
@@ -735,80 +924,9 @@ window.__ModuleLoader__.load({
               borderBottom: '1px solid ' + COLOR.line,
             },
           },
-          e(
-            'div',
-            null,
-            e('h2', {
-              style: {
-                margin: 0, fontSize: '22px', lineHeight: '28px', fontWeight: 700,
-                letterSpacing: '-0.02em', color: COLOR.text,
-              },
-            }, t('title')),
-            e('p', { style: { margin: '4px 0 0', fontSize: '12.5px', color: COLOR.text2 } },
-              t('subtitle'),
-              payload && payload.generated_at
-                ? e('span', { style: { marginLeft: '10px' } }, t('generated') + ' ' + when(payload.generated_at))
-                : null,
-              payload && payload.backend && payload.backend.instance
-                ? e('span', { style: { marginLeft: '10px' } },
-                  [payload.backend.instance.version, payload.backend.instance.edition].filter(Boolean).join(' · '))
-                : null),
-          ),
-          e(
-            'div',
-            { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
-            // 即時指示燈
-            e('span', {
-              title: failed > 0 ? t('degraded') : t('healthy'),
-              style: {
-                display: 'inline-flex', alignItems: 'center', gap: '7px',
-                padding: '5px 11px', borderRadius: '999px',
-                border: '1px solid ' + tint(statusColor, 40),
-                background: tint(statusColor, 10),
-                color: statusColor, fontSize: '11.5px', fontWeight: 600,
-                maxWidth: '190px', minWidth: 0,
-              },
-            },
-              e('span', {
-                className: 'dshk-pulse-dot',
-                style: {
-                  width: '7px', height: '7px', borderRadius: '50%', background: statusColor,
-                  animation: 'dshk-pulse 1.9s ease-in-out infinite', flex: 'none',
-                },
-              }),
-              e('span', { style: ELLIPSIS }, failed > 0 ? t('degraded') : t('healthy')),
-            e('span', { style: { fontSize: '11.5px', color: COLOR.text2, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } },
-              t('nextRefresh') + ' ' + countdown((5 * 60 * 1000 - (now - refreshedAt.current)) / 1000)),
-            e('button', {
-              type: 'button',
-              disabled: busy,
-              onClick: onRefresh,
-              title: busy ? t('refreshing') : t('refresh'),
-              style: {
-                display: 'inline-flex', alignItems: 'center', gap: '7px',
-                border: '1px solid ' + COLOR.line2, borderRadius: '9px',
-                background: COLOR.surface2, color: COLOR.text,
-                cursor: busy ? 'not-allowed' : 'pointer',
-                font: 'inherit', fontSize: '12px', padding: '6px 13px',
-                opacity: busy ? 0.6 : 1,
-                maxWidth: '190px', minWidth: 0,
-                transition: 'background .16s ease, border-color .16s ease',
-                onMouseEnter: function (event) { if (!busy) event.currentTarget.style.background = tint(COLOR.brand, 8) },
-                onMouseLeave: function (event) { event.currentTarget.style.background = COLOR.surface2 },
-              },
-            },
-              e('span', {
-                className: 'dshk-spin',
-                style: {
-                  display: 'inline-block', width: '11px', height: '11px', borderRadius: '50%',
-                  border: '1.6px solid ' + tint(COLOR.brand, 25),
-                  borderTopColor: COLOR.brand,
-                  animation: busy ? 'dshk-spin .8s linear infinite' : 'none',
-                  flex: 'none',
-                },
-              }),
-              e('span', { style: ELLIPSIS }, busy ? t('refreshing') : t('refresh')))),
-          ),
+          titleBlock,
+          e('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
+            statusPill, countdownSpan, copyButton, refreshButton),
         )
 
         if (!payload) {
@@ -841,13 +959,9 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   onClick: onRefresh,
                   title: t('refresh'),
-                  style: {
-                    marginTop: '12px', border: '1px solid ' + COLOR.line2, borderRadius: '9px',
-                    background: COLOR.surface, color: COLOR.text, font: 'inherit', fontSize: '12px',
-                    padding: '6px 13px', cursor: 'pointer',
-                    display: 'inline-flex', alignItems: 'center', maxWidth: '100%', minWidth: 0,
-                  },
-                }, e('span', { style: ELLIPSIS }, t('refresh'))),
+                  'aria-label': t('refresh'),
+                  style: iconButtonStyle({ marginTop: '12px' }),
+                }, e(IconRefresh)),
               ),
             ),
           )

@@ -27,6 +27,7 @@ const VERSION = '0.1.0'
 const ROUTE = {
   status: `${BASE}/status`,
   dashboard: `${BASE}/dashboard`,
+  export: `${BASE}/export`,
 }
 
 /** dashboard 的快取時間（參考頁面也是 5 分鐘刷新）。 */
@@ -176,9 +177,60 @@ module.exports = {
       }
     }
 
+    /**
+     * 匯出連線設定（使用者在面板上按下「複製設定」才會走到這裡）。
+     *
+     * 這是**唯一**會把認證交給瀏覽器的路徑，所以照 dsh-minio-s3 的做法加三道防：
+     *   1. `DSH_KESTRA_NO_EXPORT=1` 可整個關掉（維運面的斷路器）；
+     *   2. 只接受 POST（不被預取、不被快取）；
+     *   3. 要求自訂標頭 `X-DSH-Kestra: export` —— 跨站表單或 <img> 這種
+     *      「簡單請求」帶不出自訂標頭，必須先過 CORS 預檢。
+     *
+     * 只記「有人匯出過」，不記內容 —— 認證不進日誌。
+     */
+    async function handleExport(req, res) {
+      if (process.env.DSH_KESTRA_NO_EXPORT === '1') {
+        sendJson(res, 403, { ok: false, error: '此部署已停用匯出（DSH_KESTRA_NO_EXPORT=1）' })
+        return
+      }
+      if (!req || req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: 'method not allowed' })
+        return
+      }
+      const headers = req.headers || {}
+      if (String(headers['x-dsh-kestra'] || '') !== 'export') {
+        sendJson(res, 400, { ok: false, error: '缺少 X-DSH-Kestra: export 標頭' })
+        return
+      }
+      const result = await provider.get()
+      if (!result.ok) {
+        sendJson(res, 200, {
+          ok: false,
+          stage: result.stage || 'config',
+          error: result.error || '連線不可用',
+        })
+        return
+      }
+      const config = result.config
+      const host = hostnameOf(config.mcpUrl)
+      console.log('[dsh-kestra] 使用者匯出了連線設定（含認證）')
+      sendJson(res, 200, {
+        ok: true,
+        provider: 'kestra',
+        mcpUrl: config.mcpUrl,
+        mcpHost: host || null,
+        instanceName: host ? host.split('.')[0] : null,
+        authHeader: config.headers && config.headers.Authorization ? config.headers.Authorization : null,
+        tenant: config.tenant || null,
+        namespace: config.namespace || null,
+        source: 'BDD storage /BDD/API/AI/dsh/storage/kestra',
+      })
+    }
+
     const table = [
       [ROUTE.status, (req, res) => handleStatus(res, false)],
       [ROUTE.dashboard, (req, res) => handleDashboard(res, false)],
+      [ROUTE.export, (req, res) => handleExport(req, res)],
     ]
 
     for (const [routePath, handler] of table) {

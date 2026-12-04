@@ -1,0 +1,10 @@
+﻿const fs=require('fs');
+const lines=fs.readFileSync('lib/client.js','utf8').split(/\r?\n/);
+const block=lines.slice(816,900).join('\n');
+const prelude=`const e=(...a)=>a; const COLOR=new Proxy({},{get:()=>''}); const ELLIPSIS={}; const t=k=>k;
+const failed=0, busy=false, statusColor='', now=0, refreshedAt={current:0}, copyStatus='idle';
+const setCopyStatus=()=>{}, iconButtonStyle=()=>({}), IconCheck=()=>null, IconRefresh=()=>null;
+const countdown=()=>'', when=()=>'', payload=null;
+`;
+fs.writeFileSync('_t2.js', prelude + block);
+console.log('已抽出 header 區塊');

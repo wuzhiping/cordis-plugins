@@ -348,9 +348,13 @@ async function main() {
       effect(fn, label) { const d = fn(); assert.equal(typeof d, 'function', label + ' 必須回傳 disposer') },
     }
     plugin.apply(ctx)
-    check('註冊了 status 與 dashboard 兩條 exact 路由', () => {
+    check('註冊了 status / dashboard / export 三條 exact 路由', () => {
       const paths = routes.map((r) => r.path).sort()
-      assert.deepEqual(paths, ['/plugins/dsh-kestra/dashboard', '/plugins/dsh-kestra/status'])
+      assert.deepEqual(paths, [
+        '/plugins/dsh-kestra/dashboard',
+        '/plugins/dsh-kestra/export',
+        '/plugins/dsh-kestra/status',
+      ])
       assert.ok(routes.every((r) => r.kind === 'exact'))
     })
     check('路由有 handler', () => {
@@ -573,6 +577,18 @@ async function main() {
       const match = /id: 'kestra', order: (-?\d+)/.exec(source)
       assert.ok(match, '找不到側欄註冊的 order')
       assert.ok(Number(match[1]) > 1000, 'order 要比其他條目（最大 60）大很多，實際：' + match[1])
+    })
+    check('按鈕盡量用圖標（文字放 title／aria-label）', () => {
+      const source = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8')
+      // 三個圖標：複製 / 重新整理 / 對勾（或叉）
+      assert.match(source, /function IconCopy\(/)
+      assert.match(source, /function IconRefresh\(/)
+      assert.match(source, /function IconCheck\(/)
+      // 按鈕本體只放圖標，文字在 title 與 aria-label
+      assert.match(source, /'aria-label': t\('copySettings'\)/)
+      assert.match(source, /'aria-label': t\('refresh'\)/)
+      // 不該再有把文字直接塞進按鈕的舊寫法
+      assert.equal(source.indexOf("e('span', { style: ELLIPSIS }, busy ? t('refreshing')"), -1)
     })
     check('指標卡固定一行六個（不是 auto-fit）', () => {
       const source = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8')
@@ -797,6 +813,13 @@ async function main() {
       assert.equal(payload.backend.instance.host, 'kestra.example.cn')
       assert.equal(payload.backend.instance.name, 'kestra')
     })
+    check('匯出路由：三道防（POST-only、自訂標頭、可被環境變數關掉）', () => {
+      const source = fs.readFileSync(path.join(ROOT, 'lib', 'index.js'), 'utf8')
+      assert.match(source, /DSH_KESTRA_NO_EXPORT/, '要有環境變數斷路器')
+      assert.match(source, /x-dsh-kestra/, '要檢查自訂標頭')
+      assert.match(source, /req\.method !== 'POST'/, '只能 POST')
+      assert.match(source, /ROUTE\.export/, '要有 /export 路由')
+    })
     check('回應裡沒有任何認證值', () => {
       assert.equal(res.body.indexOf('tk'), -1, '回應裡出現了 token')
       assert.equal(res.body.indexOf('Bearer'), -1, '回應裡出現了 Authorization')
@@ -883,10 +906,13 @@ async function main() {
         if (node.children) walk(node.children)
       }
       walk(tree)
-      check('面板的骨架（標題/按鈕）渲染出來', () => {
+      check('面板的骨架（標題/按鈕圖標）渲染出來', () => {
         const joined = texts.join('|')
         assert.match(joined, /智動編排/)
-        assert.match(joined, /重新整理/)
+        // 按鈕改成圖標後，文字在 title／aria-label，不在文字樹裡。
+        const tree = JSON.stringify(element)
+        assert.match(tree, /重新整理/, '重新整理按鈕仍要有 aria-label/title')
+        assert.match(tree, /複製設定/, '複製設定按鈕仍要有 aria-label/title')
       })
       check('有資料時的卡片標籤齊全', () => {
         const joined = texts.join('|')
